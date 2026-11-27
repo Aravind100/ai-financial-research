@@ -4,7 +4,10 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Activity, ArrowRight, BarChart3, BriefcaseBusiness, Building2, ChartCandlestick, CheckCircle2, Download, FileText, Landmark, Loader2, Search, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 
 type ResearchType = "stock" | "mutual_fund" | "sector" | "ipo" | "index";
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")
+).replace(/\\/+$/, "");
 
 const modes = [
   { id: "intraday", title: "Intraday", desc: "Same-day market research", icon: Activity },
@@ -32,7 +35,12 @@ export default function HomePage() {
   const sectionTitle = useMemo(() => ({ stock: "Stock research", mutual_fund: "Mutual fund research", sector: "Sector research", ipo: "IPO research", index: "Index research" }[section]), [section]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setError(""); setSuccess(""); setBusy(true);
+    e.preventDefault(); setError(""); setSuccess("");
+    if (!API_BASE) {
+      setError("Research API URL is not configured. Add NEXT_PUBLIC_API_BASE_URL in Vercel Environment Variables and redeploy.");
+      return;
+    }
+    setBusy(true);
     const payload = {
       research_type: section,
       mode: section === "mutual_fund" ? mfCategory : mode,
@@ -55,8 +63,8 @@ export default function HomePage() {
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.href = url; link.download = `${subject.trim().replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-research.pdf`;
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      link.href = url; link.download = `${(subject.trim() || mfCategory).replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-research.pdf`;
+      document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setSuccess("Your PDF report has been generated and downloaded.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -108,7 +116,22 @@ export default function HomePage() {
             </>}
             {section === "mutual_fund" && <div className="mb-5 grid gap-4 sm:grid-cols-2"><div><label className="mb-2 block text-sm font-semibold">Fund category</label><select value={mfCategory} onChange={e=>setMfCategory(e.target.value)} className="field"><option>Large Cap</option><option>Mid Cap</option><option>Small Cap</option><option>Flexi Cap</option><option>Multi Cap</option><option>Large & Mid Cap</option><option>ELSS</option><option>Index Funds</option><option>Sectoral / Thematic</option><option>Debt Funds</option><option>Hybrid Funds</option><option>Other</option></select></div><div><label className="mb-2 block text-sm font-semibold">Research preference</label><select value={mfStyle} onChange={e=>setMfStyle(e.target.value)} className="field"><option>Compare funds in this category</option><option>Analyze a specific mutual fund</option><option>Find leading funds by performance and quality</option></select></div></div>}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><label className="mb-2 block text-sm font-semibold text-slate-700">{section==="stock"?"Stock name or symbol":section==="mutual_fund"?"Mutual fund scheme (or leave category-wide)":section==="sector"?"Sector or industry":section==="ipo"?"IPO name":"Index name"}</label><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input required={section!=="mutual_fund"||mfStyle==="Analyze a specific mutual fund"} value={subject} onChange={e=>setSubject(e.target.value)} placeholder={section==="stock"?"e.g. RELIANCE, TCS, HDFCBANK":"Enter name or research subject"} className="field pl-10"/></div></div>
+              <div className="sm:col-span-2"><label className="mb-2 block text-sm font-semibold text-slate-700">{section==="stock"?"Stock name or symbol":section==="mutual_fund"?"Mutual fund scheme (or leave category-wide)":section==="sector"?"Sector or industry":section==="ipo"?"IPO name":"Index name"}</label><div className="relative">
+                  {!subject.trim() && (
+                    <Search
+                      size={17}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                  )}
+                  <input
+                    required={section !== "mutual_fund" || mfStyle === "Analyze a specific mutual fund"}
+                    value={subject}
+                    onChange={e => setSubject(e.target.value)}
+                    placeholder={section === "stock" ? "e.g. RELIANCE, TCS, HDFCBANK" : "Enter name or research subject"}
+                    className={`field ${subject.trim() ? "pl-3" : "pl-10"}`}
+                  />
+                </div></div>
               {section === "stock" && <div><label className="mb-2 block text-sm font-semibold">Exchange</label><select value={exchange} onChange={e=>setExchange(e.target.value)} className="field"><option>NSE</option><option>BSE</option></select></div>}
               <div><label className="mb-2 block text-sm font-semibold">Capital / investment amount (₹)</label><input type="number" min="0" value={capital} onChange={e=>setCapital(e.target.value)} className="field" placeholder="100000"/></div>
               <div><label className="mb-2 block text-sm font-semibold">Risk appetite</label><select value={risk} onChange={e=>setRisk(e.target.value)} className="field"><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option></select></div>
