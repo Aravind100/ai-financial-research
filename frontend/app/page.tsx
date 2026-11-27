@@ -7,7 +7,7 @@ type ResearchType = "stock" | "mutual_fund" | "sector" | "ipo" | "index";
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")
-).replace(/\\/+$/, "");
+).replace(/\/+$/, "");
 
 const modes = [
   { id: "intraday", title: "Intraday", desc: "Same-day market research", icon: Activity },
